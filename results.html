@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>صفحة النتائج والإحصائيات</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+
+<body>
+    <!-- Background Canvas -->
+    <canvas class="bg-canvas" id="bgCanvas"></canvas>
+
+    <!-- Container -->
+    <div class="container">
+        <!-- Header Section -->
+        <header class="header">
+            <div class="header-content">
+                <h1>صفحة النتائج والإحصائيات</h1>
+                <span class="tag">نظام إدارة النتائج الذكي</span>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex-center gap-md mt-xl flex-wrap">
+                <button class="btn secondary large" id="refreshBtnHeader" type="button" onclick="loadPollData()">
+                    <span>🔄 تحديث النتائج</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Results Section (Hidden by default) -->
+        <section id="resultsSection" class="hidden">
+            <!-- Dashboard Grid: Unifying Sizes -->
+            <div class="grid grid-2 mt-lg" id="dashboardGrid">
+                <!-- Group 1: Key Stats -->
+                <div class="grid grid-2 gap-md">
+                    <!-- Card 1: Total Votes -->
+                    <div class="card stat-card">
+                        <div class="flex-between mb-md">
+                            <h3 class="text-light">مجموع الأصوات</h3>
+                            <i class="fas fa-vote-yea text-neon1"></i>
+                        </div>
+                        <div class="text-3xl font-bold text-gradient mb-sm" id="totalResults">0</div>
+                        <div class="text-muted text-sm">صوت تم احتسابه</div>
+                        <div class="progress mt-md">
+                            <div class="progress-bar" style="width: 100%" id="totalProgress"></div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Leading Option -->
+                    <div class="card stat-card">
+                        <div class="flex-between mb-md">
+                            <h3 class="text-light">الخيار المتصدر</h3>
+                            <span class="badge badge-success">القائد</span>
+                        </div>
+                        <div class="text-xl font-bold text-success mb-sm text-truncate" id="leadingOption"
+                            style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">-</div>
+                        <div class="text-muted text-sm" id="leadingOptionStats">لا توجد نتائج بعد</div>
+                        <div class="progress mt-md">
+                            <div class="progress-bar" style="width: 0%" id="successProgress"></div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Participants (Secondary Stat) -->
+                    <div class="card stat-card col-span-2">
+                        <div class="flex-between mb-md">
+                            <h3 class="text-light">إجمالي المشاركين</h3>
+                            <i class="fas fa-users text-info"></i>
+                        </div>
+                        <div class="flex-between align-items-center">
+                            <div class="text-2xl font-bold text-info" id="activeUsers">0</div>
+                            <div class="text-muted text-sm">مشارك فريد</div>
+                        </div>
+                        <div class="progress mt-md">
+                            <div class="progress-bar" style="width: 100%" id="usersProgress"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Group 2: Distribution Chart -->
+                <div class="card chart-card-unified">
+                    <h3 class="text-light mb-md">توزيع النتائج</h3>
+                    <div class="chart-container-unified">
+                        <canvas id="resultsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Second Row: Horizontal Chart -->
+            <div class="card mt-lg chart-card-unified">
+                <h3 class="text-light mb-md">الأصوات لكل خيار (تحليل الاتجاه)</h3>
+                <div class="chart-container-unified" style="height: 250px;">
+                    <canvas id="trendsChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Detailed Results Table -->
+            <div class="card mt-lg">
+                <div class="flex-between mb-lg flex-wrap gap-md">
+                    <h2 class="text-light">تفاصيل النتائج المجمعة</h2>
+                    <div class="text-muted" id="resultsCount">
+                        <span>0 نتيجة</span>
+                    </div>
+                </div>
+                <div class="overflow-auto shadow-sm" style="border-radius: var(--radius-md);">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>الترتيب</th>
+                                <th>الخيار</th>
+                                <th>عدد الأصوات</th>
+                                <th>النسبة المئوية</th>
+                                <th>الحالة</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsTableBody">
+                            <!-- Results will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex-center gap-md mt-xl mb-xl flex-wrap">
+                <button class="btn secondary" id="exportPdfBtn" type="button">
+                    <span>📄 تصدير PDF</span>
+                </button>
+                <button class="btn secondary" id="printBtn" type="button">
+                    <span>🖨️ طباعة التقرير</span>
+                </button>
+                <button class="btn secondary" id="shareBtn" type="button">
+                    <span>🔗 مشاركة النتائج</span>
+                </button>
+                <button class="btn ghost danger" id="resetBtn" type="button">
+                    <span>🗑️ حذف البيانات</span>
+                </button>
+            </div>
+            <!-- Footer Note -->
+            <div class="text-center text-muted mt-lg mb-lg">
+                <small>تم إنشاء التقرير تلقائياً بواسطة نظام YusVote للإحصائيات المتطورة</small>
+            </div>
+        </section>
+
+        <!-- Empty State (shown when no results) -->
+        <div id="emptyState" class="empty-state">
+            <div class="empty-state-icon">📊</div>
+            <h2 class="empty-state-title">لا توجد نتائج</h2>
+            <p class="empty-state-description">اضغط على زر "عرض النتائج" لعرض الإحصائيات والبيانات</p>
+        </div>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div class="loading-spinner" id="loadingSpinner">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay"></div>
+
+    <!-- Notification -->
+    <div class="notification" id="notification">
+        <span id="notificationText"></span>
+        <button class="notification-close" id="notificationClose">&times;</button>
+    </div>
+
+    <!-- Modal for Details/Edit -->
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal" id="detailsModal">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle">تفاصيل النتيجة</h3>
+            <button class="modal-close" id="modalClose">&times;</button>
+        </div>
+        <div class="modal-body" id="modalBody">
+            <!-- Content will be populated by JavaScript -->
+        </div>
+        <div class="modal-footer" id="modalFooter">
+            <!-- Footer buttons will be populated by JavaScript -->
+        </div>
+    </div>
+
+    <!-- Confirmation Dialog -->
+    <div class="modal-backdrop" id="confirmBackdrop"></div>
+    <div class="modal" id="confirmModal" style="max-width: 500px;">
+        <div class="modal-header">
+            <h3 class="modal-title">تأكيد الإجراء</h3>
+            <button class="modal-close" id="confirmClose">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p id="confirmMessage">هل أنت متأكد من هذا الإجراء؟</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn secondary" id="confirmCancel" type="button">إلغاء</button>
+            <button class="btn primary danger" id="confirmOk" type="button">تأكيد</button>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="script.js"></script>
+</body>
+
+</html>

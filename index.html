@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>YusVote — نظام التصويت الذكي</title>
+
+  <!-- SEO & Meta Tags -->
+  <meta name="description" content="YusVote - نظام تصويت آمن وسريع مع تشفير متقدم وواجهة مستخدم جميلة">
+  <meta name="keywords" content="تصويت, استطلاع, رأي, YusVote,投票,投票系统">
+  <meta name="author" content="YusVote">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- QR Code -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    /* ===== Loading Spinner ===== */
+    .loading-spinner {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10000;
+    }
+
+    .spinner {
+      width: 50px;
+      height: 50px;
+      border: 5px solid rgba(0, 234, 255, 0.3);
+      border-top: 5px solid var(--neon1);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% {
+        transform: rotate(0deg);
+      }
+
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* ===== Notification System ===== */
+    .notification {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 15px 20px;
+      border-radius: 10px;
+      background: var(--success);
+      color: white;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+      z-index: 10001;
+      transform: translateX(150%);
+      transition: transform 0.3s ease;
+    }
+
+    .notification.show {
+      transform: translateX(0);
+    }
+
+    .notification.error {
+      background: var(--error);
+    }
+
+    .notification.warning {
+      background: var(--warning);
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Splash Screen -->
+  <div id="splash-screen" class="splash-screen">
+    <div class="splash-content">
+      <h1 class="splash-title" data-text="AMINA YV14 ALMASRI">AMINA YV14 ALMASRI</h1>
+      <div class="splash-loader">
+        <div class="loader-bar"></div>
+      </div>
+    </div>
+  </div>
+  <!-- Loading Spinner -->
+  <div class="loading-spinner" id="loading-spinner">
+    <div class="spinner"></div>
+  </div>
+
+  <!-- Notification Container -->
+  <div id="notification-container"></div>
+
+  <canvas id="bg-canvas" class="bg-canvas"></canvas>
+
+  <div class="container">
+    <!-- Header -->
+    <header class="header card panel-3d" data-tilt>
+      <div class="header-content">
+        <h1>YusVote</h1>
+        <div class="tag">نظام التصويت الآمن</div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Creator Section -->
+      <section id="creator" class="card panel-3d" data-tilt>
+        <div class="section-header">
+          <i class="fas fa-plus-circle"></i>
+          <h2>إنشاء تصويت جديد</h2>
+        </div>
+
+        <div class="form-group">
+          <label for="poll-title">سؤال التصويت</label>
+          <input id="poll-title" type="text" class="m-placeholder" required
+            placeholder="مثال: من تريد انتخابه عريفاً للصف؟">
+        </div>
+
+        <div class="form-group">
+          <label for="poll-desc">وصف التصويت (اختياري)</label>
+          <textarea id="poll-desc" rows="2" class="m-placeholder"
+            placeholder="شرح قصير عن التصويت وأهدافه..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="option-type">طريقة عرض الخيارات</label>
+          <select id="option-type" class="styled-select">
+            <option value="number">أرقام (1, 2, 3)</option>
+            <option value="letter">أحرف (A, B, C)</option>
+            <option value="text">نصوص</option>
+            <option value="emoji">إيموجي (👍, ❤️, ⭐)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>خيارات التصويت</label>
+          <div id="options-list" class="options-list"></div>
+
+          <div class="add-option-section">
+            <div class="row">
+              <input id="new-option" type="text" class="m-placeholder" placeholder="أدخل خياراً جديداً...">
+              <button id="add-option" class="small">
+                <i class="fas fa-plus"></i> إضافة
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="end-time">موعد انتهاء التصويت</label>
+          <input id="end-time" type="datetime-local" class="datetime-input">
+          <div class="hint">اتركه فارغاً لجعل التصويت مفتوحاً دائماً</div>
+        </div>
+
+        <div class="form-group">
+          <label for="poll-pin">رمز الحماية (PIN) (اختياري)</label>
+          <input id="poll-pin" type="password" class="m-placeholder" maxlength="4"
+            placeholder="أدخل 4 أرقام للحماية...">
+          <div class="hint">سيُطلب منك هذا الرمز عند التصويت</div>
+        </div>
+
+        <div class="actions">
+          <button id="create" class="action-btn primary">
+            <i class="fas fa-rocket"></i> 🎯 إنشاء التصويت
+          </button>
+          <button id="clear-form" class="ghost">
+            <i class="fas fa-broom"></i> مسح النموذج
+          </button>
+        </div>
+
+        <!-- Share Area -->
+        <div id="share-area" class="share card hidden panel-3d" data-tilt>
+          <div class="section-header">
+            <i class="fas fa-share-alt"></i>
+            <h3>مشاركة التصويت</h3>
+          </div>
+
+          <div class="share-url">
+            <div class="share-label">رابط التصويت:</div>
+            <div class="url-container">
+              <span id="share-link" class="url-text"></span>
+              <button id="copy-link" class="small copy-btn">
+                <i class="fas fa-copy"></i> نسخ
+              </button>
+            </div>
+          </div>
+
+          <div class="share-buttons">
+            <button id="whatsapp" class="share-btn whatsapp">
+              <i class="fab fa-whatsapp"></i> WhatsApp
+            </button>
+            <button id="telegram" class="share-btn telegram">
+              <i class="fab fa-telegram"></i> Telegram
+            </button>
+            <button id="twitter" class="share-btn twitter">
+              <i class="fab fa-twitter"></i> Twitter
+            </button>
+            <button id="download-qr" class="share-btn qr-btn">
+              <i class="fas fa-qrcode"></i> تحمـيل QR
+            </button>
+          </div>
+
+          <div class="qr-section">
+            <div class="qr-container">
+              <img id="qr-img" alt="QR Code" class="qr-image">
+            </div>
+            <div class="qr-hint">امسح رمز QR للمشاركة السريعة</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Voter Section -->
+      <section id="voter" class="card hidden panel-3d" data-tilt>
+        <div class="section-header">
+          <i class="fas fa-vote-yea"></i>
+          <h2 id="v-title"></h2>
+        </div>
+
+        <div class="poll-meta">
+          <p id="v-desc" class="muted"></p>
+          <div id="poll-timer" class="timer hidden">
+            <i class="fas fa-clock"></i>
+            <span id="time-remaining">الوقت المتبقي: </span>
+            <span id="countdown"></span>
+          </div>
+        </div>
+
+        <div id="v-options" class="v-options"></div>
+
+        <div class="vote-actions">
+          <button id="vote-btn" class="vote-button">
+            <i class="fas fa-paper-plane"></i> ✅ إرسال التصويت
+          </button>
+          <div id="v-status" class="vote-status"></div>
+        </div>
+
+        <div id="results" class="results hidden">
+          <div class="section-header">
+            <i class="fas fa-chart-bar"></i>
+            <h3>النتائج المباشرة</h3>
+          </div>
+          <div id="results-list" class="results-list"></div>
+          <div class="result-actions">
+            <button id="view-results-page" class="small ghost">
+              <i class="fas fa-external-link-alt"></i> فتح صفحة النتائج
+            </button>
+            <button id="refresh-results" class="small ghost">
+              <i class="fas fa-sync-alt"></i> تحديث النتائج
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Statistics Section -->
+    <section id="stats" class="card hidden">
+      <div class="section-header">
+        <i class="fas fa-chart-pie"></i>
+        <h3>إحصائيات النظام</h3>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-number" id="total-polls">0</div>
+          <div class="stat-label">عدد التصويتات</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-number" id="total-votes">0</div>
+          <div class="stat-label">مجموع الأصوات</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-number" id="active-polls">0</div>
+          <div class="stat-label">التصويتات النشطة</div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="footer-content">
+        <div class="footer-section">
+          <h4>YusVote - نظام التصويت الذكي</h4>
+          <p>منصة آمنة وسريعة لإنشاء وإدارة التصويتات</p>
+        </div>
+        <div class="footer-links">
+          <a href="terms.html">الشروط والأحكام</a>
+          <a href="privacy.html">سياسة الخصوصية</a>
+          <a href="support.html">الدعم</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2025 YusVote. جميع الحقوق محفوظة.</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- PIN Modal -->
+  <div id="pin-modal" class="pin-modal hidden">
+    <div class="pin-content card panel-3d" data-tilt>
+      <div class="pin-header">
+        <i class="fas fa-lock"></i>
+        <h3>التحقق مطلوب</h3>
+      </div>
+      <p class="pin-desc">أدخل رمز الحماية للمتابعة</p>
+      <input id="pin-input" type="password" placeholder="****" maxlength="4" class="pin-field">
+      <div class="pin-actions">
+        <button id="pin-submit" class="primary">
+          <i class="fas fa-check"></i> تأكيد
+        </button>
+        <button id="pin-cancel" class="ghost">
+          <i class="fas fa-times"></i> إلغاء
+        </button>
+      </div>
+      <div id="pin-error" class="pin-error hidden">رمز الحماية غير صحيح!</div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    // Splash Screen Dismissal
+    document.addEventListener('DOMContentLoaded', () => {
+      const splash = document.getElementById('splash-screen');
+      if (splash) {
+        setTimeout(() => {
+          splash.classList.add('hidden');
+          // Match the slower CSS transition (1.2s)
+          setTimeout(() => splash.remove(), 1200);
+        }, 2600);
+      }
+    });
+  </script>
+</body>
+
+</html>
